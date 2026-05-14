@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureVoteChain – Panchayat E-Voting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<!-- face-api.js — loaded as ES module, exposed as window.faceapi -->
+<script type="module" src="/face-api-init.js"></script>
+<style>
+  :root {
+    --saffron: #FF6B00;
+    --saffron-light: #FFE8D6;
+    --saffron-dark: #C45200;
+    --green: #138808;
+    --green-light: #D4EFCE;
+    --green-dark: #0A5C05;
+    --navy: #0A1628;
+    --navy-mid: #162540;
+    --navy-light: #243a5e;
+    --slate: #8A9BB0;
+    --border: rgba(255,255,255,0.08);
+    --gold: #D4AF37;
+    --white: #FFFFFF;
+    --bg-card: rgba(22,37,64,0.9);
+    --text-muted: #8A9BB0;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: 'Noto Sans', sans-serif; }
+  body {
+    background: var(--navy);
+    color: var(--white);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+ 
+  /* Ashoka Chakra background pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -10%;
+    right: -15%;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,107,0,0.06);
+    box-shadow:
+      0 0 0 40px rgba(255,107,0,0.03),
+      0 0 0 80px rgba(19,136,8,0.025),
+      0 0 0 120px rgba(255,107,0,0.02);
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -20%;
+    left: -10%;
+    width: 500px;
+    height: 500px;
+    border-radius: 50%;
+    border: 1px solid rgba(19,136,8,0.06);
+    box-shadow:
+      0 0 0 40px rgba(19,136,8,0.03),
+      0 0 0 80px rgba(255,107,0,0.025);
+    pointer-events: none;
+    z-index: 0;
+  }
+ 
+  /* ── PAGES ── */
+  .page { display: none; min-height: 100vh; position: relative; z-index: 1; }
+  .page.active { display: flex; flex-direction: column; }
+ 
+  /* ── HEADER ── */
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    background: rgba(10,22,40,0.8);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo-wrap { display: flex; align-items: center; gap: 0.75rem; }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--saffron), var(--gold));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--navy);
+    flex-shrink: 0;
+  }
+  .logo-text { font-family: 'Rajdhani', sans-serif; font-size: 1.3rem; font-weight: 700; letter-spacing: 0.5px; }
+  .logo-text span { color: var(--saffron); }
+  .logo-sub { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; margin-top: -2px; }
+  .header-badge {
+    font-size: 0.7rem;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .header-badge .dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+ 
+  /* ── MAIN CONTAINER ── */
+  .main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+ 
+  /* ── AUTH CARD ── */
+  .auth-wrap { width: 100%; max-width: 900px; }
+  .auth-hero {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  .auth-hero h1 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 0.5rem;
+  }
+  .auth-hero h1 em { font-style: normal; color: var(--saffron); }
+  .auth-hero p { color: var(--text-muted); font-size: 0.9rem; }
+ 
+  .tricolor-bar {
+    display: flex;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 2rem;
+  }
+  .tricolor-bar div { flex: 1; }
+  .tricolor-bar .tc-saffron { background: var(--saffron); }
+  .tricolor-bar .tc-white { background: #E8E8E8; }
+  .tricolor-bar .tc-green { background: var(--green); }
+ 
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-radius: 10px 10px 0 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-bottom: none;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 1rem;
+    background: rgba(22,37,64,0.6);
+    border: none;
+    color: var(--text-muted);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-transform: uppercase;
+  }
+  .tab-btn.active {
+    background: var(--bg-card);
+    color: var(--saffron);
+    border-bottom: 2px solid var(--saffron);
+  }
+  .admin-tab-btn { color: #EF9A9A !important; }
+  .admin-tab-btn:hover { background: rgba(229,57,53,0.1) !important; }
+  .admin-tab-btn.active { background: #b71c1c !important; color: #fff !important; }
+  .tab-btn:hover:not(.active) { background: rgba(22,37,64,0.9); color: var(--white); }
+ 
+  .form-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 0 0 14px 14px;
+    padding: 2rem;
+    backdrop-filter: blur(12px);
+  }
+ 
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-grid .full { grid-column: 1 / -1; }
+ 
+  .field { display: flex; flex-direction: column; gap: 0.4rem; }
+  .field label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .field input, .field select {
+    background: rgba(10,22,40,0.7);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 7px;
+    padding: 0.75rem 1rem;
+    color: var(--white);
+    font-family: 'Noto Sans', sans-serif;
+    font-size: 0.9rem;
+    transition: border-color 0.2s;
+    width: 100%;
+    outline: none;
+  }
+  .field input::placeholder { color: rgba(138,155,176,0.5); }
+  .field input:focus, .field select:focus { border-color: var(--saffron); }
+  .field select option { background: var(--navy-mid); }
+ 
+  .btn-primary {
+    width: 100%;
+    padding: 0.9rem;
+    background: var(--saffron);
+    border: none;
+    border-radius: 8px;
+    color: var(--navy);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    margin-top: 1rem;
+  }
+  .btn-primary:hover { background: var(--saffron-dark); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-secondary {
+    width: 100%;
+    padding: 0.9rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 0.5rem;
+  }
+  .btn-secondary:hover { border-color: var(--saffron); color: var(--saffron); }
+ 
+  .info-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.2rem;
+    padding: 0.75rem 1rem;
+    background: rgba(19,136,8,0.08);
+    border: 1px solid rgba(19,136,8,0.2);
+    border-radius: 7px;
+    font-size: 0.8rem;
+    color: #4CAF50;
+  }
+  .info-row svg { width:14px; height:14px; flex-shrink:0; }
+  .err-msg {
+    background: rgba(220,53,69,0.1);
+    border: 1px solid rgba(220,53,69,0.3);
+    border-radius: 7px;
+    padding: 0.6rem 1rem;
+    font-size: 0.8rem;
+    color: #ff6b6b;
+    margin-top: 0.75rem;
+    display: none;
+  }
+ 
+  /* ── VOTING PAGE ── */
+  #vote-page .main { align-items: flex-start; padding-top: 1.5rem; }
+  .vote-wrap { width: 100%; max-width: 1100px; margin: 0 auto; }
+ 
+  .vote-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .vote-header h2 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+  }
+  .voter-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: rgba(255,107,0,0.1);
+    border: 1px solid rgba(255,107,0,0.2);
+    border-radius: 30px;
+    padding: 0.4rem 1rem;
+    font-size: 0.8rem;
+    color: var(--saffron);
+  }
+  .voter-chip .avatar {
+    width: 24px; height: 24px;
+    background: var(--saffron);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--navy);
+  }
+ 
+  .election-info {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem 1.5rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .election-info-item { display: flex; flex-direction: column; gap: 0.2rem; }
+  .election-info-item .lbl { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-family: 'IBM Plex Mono', monospace; }
+  .election-info-item .val { font-family: 'Rajdhani', sans-serif; font-size: 1.05rem; font-weight: 600; }
+  .election-info-item .val.saffron { color: var(--saffron); }
+  .election-info-item .val.green { color: #4CAF50; }
+ 
+  .candidates-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .candidate-card {
+    background: var(--bg-card);
+    border: 2px solid transparent;
+    border-radius: 12px;
+    padding: 1.4rem;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .candidate-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,107,0,0.05), transparent);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .candidate-card:hover { border-color: rgba(255,107,0,0.4); transform: translateY(-2px); }
+  .candidate-card:hover::before { opacity: 1; }
+  .candidate-card.selected { border-color: var(--saffron); background: rgba(255,107,0,0.08); }
+  .candidate-card.selected::before { opacity: 1; }
+  .candidate-card.disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+ 
+  .party-symbol {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    margin-bottom: 1rem;
+  }
+  .candidate-name {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+  .party-name { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+  .ward-badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .selected-check {
+    position: absolute;
+    top: 12px; right: 12px;
+    width: 22px; height: 22px;
+    background: var(--saffron);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .candidate-card.selected .selected-check { opacity: 1; }
+  .selected-check svg { width: 12px; height: 12px; }
+ 
+  .vote-confirm-bar {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .selected-info { font-size: 0.9rem; color: var(--text-muted); }
+  .selected-info strong { color: var(--white); font-weight: 500; }
+  .btn-vote {
+    padding: 0.8rem 2.5rem;
+    background: var(--green);
+    border: none;
+    border-radius: 8px;
+    color: var(--white);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-vote:hover:not(:disabled) { background: var(--green-dark); transform: translateY(-1px); }
+  .btn-vote:disabled { opacity: 0.4; cursor: not-allowed; }
+ 
+  /* ── CONFIRM MODAL ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,22,40,0.92);
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    display: none;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: var(--navy-mid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 480px;
+    width: 100%;
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  .modal-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .modal-sub { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+  .confirm-candidate {
+    background: rgba(255,107,0,0.08);
+    border: 1px solid rgba(255,107,0,0.2);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .confirm-symbol { font-size: 2rem; }
+  .confirm-name { font-family: 'Rajdhani', sans-serif; font-size: 1.2rem; font-weight: 700; }
+  .confirm-party { font-size: 0.8rem; color: var(--text-muted); }
+  .warning-box {
+    background: rgba(255,193,7,0.08);
+    border: 1px solid rgba(255,193,7,0.2);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    font-size: 0.8rem;
+    color: #FFC107;
+    margin-bottom: 1.5rem;
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+  }
+  .modal-actions { display: flex; gap: 0.75rem; }
+  .btn-cancel {
+    flex: 1;
+    padding: 0.8rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-cancel:hover { border-color: rgba(255,255,255,0.3); color: var(--white); }
+  .btn-confirm {
+    flex: 2;
+    padding: 0.8rem;
+    background: var(--green);
+    border: none;
+    border-radius: 8px;
+    color: var(--white);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-confirm:hover { background: var(--green-dark); }
+ 
+  /* ── RECEIPT PAGE ── */
+  #receipt-page .main { align-items: center; justify-content: center; padding: 2rem; }
+  .receipt-wrap { width: 100%; max-width: 600px; }
+  .receipt-success {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  .success-icon {
+    width: 80px; height: 80px;
+    background: rgba(19,136,8,0.15);
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.2rem;
+    animation: pop 0.5s cubic-bezier(0.175,0.885,0.32,1.275);
+  }
+  @keyframes pop { from{transform:scale(0)} to{transform:scale(1)} }
+  .success-icon svg { width: 36px; height: 36px; color: var(--green); }
+  .receipt-success h2 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+  .receipt-success p { color: var(--text-muted); font-size: 0.9rem; }
+ 
+  .receipt-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .receipt-header {
+    background: rgba(255,107,0,0.1);
+    border-bottom: 1px solid var(--border);
+    padding: 1.2rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .receipt-header .rh-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--saffron);
+  }
+  .receipt-header .rh-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+  .receipt-body { padding: 1.5rem; }
+  .receipt-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    gap: 1rem;
+  }
+  .receipt-row:last-child { border-bottom: none; }
+  .receipt-row .rl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-family: 'IBM Plex Mono', monospace; padding-top: 2px; }
+  .receipt-row .rv { font-size: 0.9rem; font-weight: 500; text-align: right; word-break: break-all; }
+  .receipt-row .rv.mono { font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: var(--saffron); }
+ 
+  .hash-block {
+    background: rgba(10,22,40,0.8);
+    border: 1px solid rgba(255,107,0,0.2);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin: 1.2rem 0;
+  }
+  .hash-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--saffron); font-family: 'IBM Plex Mono', monospace; margin-bottom: 0.5rem; }
+  .hash-value { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: #A0C4FF; word-break: break-all; line-height: 1.5; }
+  .blockchain-confirm {
+    background: rgba(19,136,8,0.08);
+    border: 1px solid rgba(19,136,8,0.2);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.8rem;
+    color: #4CAF50;
+    margin-bottom: 1.2rem;
+  }
+  .receipt-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .btn-print {
+    flex: 1;
+    min-width: 140px;
+    padding: 0.8rem;
+    background: var(--saffron);
+    border: none;
+    border-radius: 8px;
+    color: var(--navy);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-print:hover { background: var(--saffron-dark); }
+  .btn-logout {
+    flex: 1;
+    min-width: 140px;
+    padding: 0.8rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-logout:hover { border-color: rgba(255,255,255,0.3); color: var(--white); }
+ 
+  /* ── ALREADY VOTED PAGE ── */
+  .voted-block {
+    text-align: center;
+    padding: 3rem 2rem;
+  }
+  .voted-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+  }
+  .voted-block h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--saffron);
+    margin-bottom: 0.5rem;
+  }
+  .voted-block p { color: var(--text-muted); font-size: 0.9rem; }
+ 
+  /* ── FOOTER ── */
+  .app-footer {
+    padding: 1rem 2rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .footer-blocks { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+  .footer-block { display: flex; gap: 0.4rem; }
+  .footer-block span:first-child { opacity: 0.5; }
+ 
+  /* ── BLOCKCHAIN TICKER ── */
+  .block-ticker {
+    overflow: hidden;
+    background: rgba(10,22,40,0.6);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 0.4rem 0;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .ticker-inner {
+    display: inline-flex;
+    gap: 3rem;
+    animation: ticker 30s linear infinite;
+  }
+  @keyframes ticker { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+  .ticker-item { display: inline-flex; gap: 0.5rem; }
+  .ticker-item .t-hash { color: var(--saffron); }
+  .ticker-item .t-status { color: #4CAF50; }
+ 
+  /* ── RESPONSIVE ── */
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-grid .full { grid-column: 1; }
+    .app-header { padding: 0.75rem 1rem; }
+    .main { padding: 1rem; }
+    .form-card { padding: 1.25rem; }
+    .vote-header { flex-direction: column; align-items: flex-start; }
+    .election-info { gap: 1rem; }
+    .candidates-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 400px) {
+    .candidates-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ════════════════════════
+     FACE RECOGNITION UI
+  ════════════════════════ */
+  .face-capture-section {
+    margin-top: 1.2rem;
+    border: 1px solid rgba(255,107,0,0.25);
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(255,107,0,0.04);
+  }
+  .face-section-header {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.9rem 1.1rem;
+    border-bottom: 1px solid rgba(255,107,0,0.12);
+    background: rgba(255,107,0,0.06);
+  }
+  .face-section-icon { font-size: 1.4rem; }
+  .face-section-title { font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.5px; }
+  .face-section-sub { font-size: 0.7rem; color: var(--text-muted); }
+  .face-badge {
+    margin-left: auto;
+    font-size: 0.6rem;
+    font-family: 'IBM Plex Mono', monospace;
+    padding: 0.25rem 0.6rem;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    font-weight: 600;
+  }
+  .face-badge.pending { background: rgba(212,175,55,0.15); border: 1px solid rgba(212,175,55,0.3); color: #D4AF37; }
+  .face-badge.done    { background: rgba(19,136,8,0.15);  border: 1px solid rgba(19,136,8,0.3);  color: #4CAF50; }
+  .face-capture-body { padding: 1rem 1.1rem; }
+  .cam-prompt { text-align: center; padding: 0.6rem 0; }
+  .cam-prompt-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+  .cam-prompt p { font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 0.9rem; }
+  .btn-start-cam {
+    padding: 0.6rem 1.5rem;
+    background: rgba(255,107,0,0.15);
+    border: 1px solid rgba(255,107,0,0.4);
+    border-radius: 7px;
+    color: var(--saffron);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .btn-start-cam:hover { background: rgba(255,107,0,0.25); }
+  .cam-wrap {
+    position: relative;
+    display: none;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000;
+    max-width: 320px;
+    margin: 0 auto 0.75rem;
+  }
+  .cam-wrap video { width: 100%; display: block; border-radius: 8px; }
+  .cam-wrap canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .cam-status {
+    font-size: 0.78rem;
+    text-align: center;
+    color: var(--text-muted);
+    margin: 0.4rem 0 0.7rem;
+    min-height: 1.1rem;
+    transition: color 0.2s;
+  }
+  .cam-status.ok  { color: #4CAF50; }
+  .cam-status.err { color: #ff6b6b; }
+  .btn-capture {
+    display: block;
+    margin: 0 auto;
+    padding: 0.55rem 1.4rem;
+    background: var(--green);
+    border: none;
+    border-radius: 7px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-capture:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-capture:not(:disabled):hover { background: var(--green-dark); }
+  .face-done-row {
+    display: none;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    background: rgba(19,136,8,0.1);
+    border: 1px solid rgba(19,136,8,0.25);
+    border-radius: 7px;
+    font-size: 0.82rem;
+    color: #4CAF50;
+  }
+
+  /* ── FACE VERIFY MODAL ── */
+  .face-modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(10,22,40,0.95);
+    z-index: 1001;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    backdrop-filter: blur(8px);
+  }
+  .face-modal-overlay.show { display: flex; }
+  .face-modal-box {
+    background: var(--navy-mid);
+    border: 1px solid rgba(255,107,0,0.2);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 420px;
+    width: 100%;
+    animation: slideUp 0.3s ease;
+  }
+  .face-modal-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+  .face-modal-sub { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1.2rem; }
+  .verify-cam-wrap {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+    margin-bottom: 0.75rem;
+  }
+  .verify-cam-wrap video { width: 100%; display: block; }
+  .verify-cam-wrap canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--saffron), transparent);
+    animation: scan 2s linear infinite;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .scan-line.active { opacity: 1; }
+  @keyframes scan { from{top:0} to{top:100%} }
+  .verify-status {
+    font-size: 0.82rem;
+    text-align: center;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    min-height: 1.1rem;
+  }
+  .verify-status.ok  { color: #4CAF50; font-weight: 600; }
+  .verify-status.err { color: #ff6b6b; }
+  .face-modal-actions { display: flex; gap: 0.75rem; }
+  .btn-verify {
+    flex: 2; padding: 0.85rem;
+    background: var(--saffron); border: none; border-radius: 8px;
+    color: var(--navy); font-family: 'Rajdhani', sans-serif;
+    font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    transition: all 0.2s; letter-spacing: 0.5px;
+  }
+  .btn-verify:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-verify:not(:disabled):hover { background: var(--saffron-dark); }
+  .btn-face-cancel {
+    flex: 1; padding: 0.85rem;
+    background: transparent;
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text-muted); font-family: 'Rajdhani', sans-serif;
+    font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-face-cancel:hover { border-color: rgba(255,255,255,0.3); color: var(--white); }
+</style>
+</head>
+<body>
+ 
+<!-- ═══════════════════════ AUTH PAGE ═══════════════════════ -->
+<div class="page active" id="auth-page">
+  <header class="app-header">
+    <div class="logo-wrap">
+      <div class="logo-icon">SV</div>
+      <div>
+        <div class="logo-text">Secure<span>Vote</span>Chain</div>
+        <div class="logo-sub">Blockchain E-Voting System</div>
+      </div>
+    </div>
+    <div class="header-badge"><span class="dot"></span>Blockchain Active</div>
+  </header>
+ 
+  <div class="block-ticker">
+    <div class="ticker-inner">
+      <span class="ticker-item"><span class="t-hash">BLOCK #8472</span><span>▸ 0x4f8a…c31e</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8471</span><span>▸ 0x7b2d…a90c</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8470</span><span>▸ 0x1e5c…3f7a</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8469</span><span>▸ 0x9a3f…d421</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8468</span><span>▸ 0x2c8b…e156</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8472</span><span>▸ 0x4f8a…c31e</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8471</span><span>▸ 0x7b2d…a90c</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8470</span><span>▸ 0x1e5c…3f7a</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8469</span><span>▸ 0x9a3f…d421</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8468</span><span>▸ 0x2c8b…e156</span><span class="t-status">CONFIRMED</span></span>
+    </div>
+  </div>
+ 
+  <div class="main">
+    <div class="auth-wrap">
+      <div class="auth-hero">
+        <h1>Gram Panchayat <em>Election 2026</em></h1>
+        <p>Secure · Transparent · Immutable — Powered by Blockchain</p>
+      </div>
+ 
+      <div class="tricolor-bar">
+        <div class="tc-saffron"></div>
+        <div class="tc-white"></div>
+        <div class="tc-green"></div>
+      </div>
+ 
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('login')">🔐 Login</button>
+        <button class="tab-btn" onclick="switchTab('register')">📋 Register as Voter</button>
+      </div>
+ 
+      <!-- LOGIN FORM -->
+      <div class="form-card" id="login-form">
+        <div class="form-grid">
+          <div class="field full">
+            <label>Voter ID</label>
+            <input type="text" id="login-vid" placeholder="e.g. VTR-2025-00123" maxlength="20">
+          </div>
+          <div class="field full">
+            <label>Password</label>
+            <input type="password" id="login-pwd" placeholder="Enter your password">
+          </div>
+        </div>
+        <div class="err-msg" id="login-error">⚠ Invalid Voter ID or Password. Please try again.</div>
+        <button class="btn-primary" onclick="doLogin()">Login to Vote →</button>
+        <div class="info-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Your vote is encrypted and stored on blockchain. No one can alter it.
+        </div>
+      </div>
+ 
+      <!-- REGISTER FORM -->
+      <div class="form-card" id="register-form" style="display:none;">
+        <div class="form-grid">
+          <div class="field full">
+            <label>Full Name</label>
+            <input type="text" id="reg-name" placeholder="As per official records">
+          </div>
+          <div class="field">
+            <label>Voter ID</label>
+            <input type="text" id="reg-vid" placeholder="VTR-2025-XXXXX">
+          </div>
+          <div class="field">
+            <label>Ward Number</label>
+            <input type="text" id="reg-ward" placeholder="Enter your Ward Number" style="width:100%;padding:0.75rem 1rem;background:rgba(10,22,40,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:7px;color:#fff;font-size:0.9rem;outline:none;" onfocus="this.style.borderColor='#FF6B00'" onblur="this.style.borderColor='rgba(255,255,255,0.08)'">
+          </div>
+          <div class="field full">
+            <label>Residential Address</label>
+            <input type="text" id="reg-addr" placeholder="House No., Street, Village/Town">
+          </div>
+          <div class="field">
+            <label>Date of Birth <span style="color:#FF6B00;font-size:0.78rem;">(Must be 18+)</span></label>
+            <input type="date" id="reg-dob" max="" style="width:100%;padding:0.75rem 1rem;background:rgba(10,22,40,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:7px;color:#cdd6e8;font-size:0.9rem;outline:none;color-scheme:dark;" onfocus="this.style.borderColor='#FF6B00'" onblur="this.style.borderColor='rgba(255,255,255,0.08)'">
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input type="password" id="reg-pwd" placeholder="Create a strong password">
+          </div>
+          <div class="field">
+            <label>Confirm Password</label>
+            <input type="password" id="reg-cpwd" placeholder="Re-enter password">
+          </div>
+        </div>
+
+        <!-- ═══ FACE BIOMETRIC CAPTURE ═══ -->
+        <div class="face-capture-section" id="face-capture-section">
+          <div class="face-section-header">
+            <div class="face-section-icon">👤</div>
+            <div>
+              <div class="face-section-title">Biometric Face Registration</div>
+              <div class="face-section-sub">Required for secure voting access</div>
+            </div>
+            <div id="face-capture-badge" class="face-badge pending">PENDING</div>
+          </div>
+          <div class="face-capture-body">
+            <div class="cam-prompt" id="reg-cam-prompt">
+              <div class="cam-prompt-icon">📸</div>
+              <p>A face scan is required to complete registration.<br>Your face embedding is securely stored — no raw photo is saved.</p>
+              <button class="btn-start-cam" onclick="startRegCamera()">📷 Open Camera</button>
+            </div>
+            <div class="cam-wrap" id="reg-cam-wrap">
+              <video id="reg-cam-video" autoplay muted playsinline></video>
+              <canvas id="reg-cam-canvas"></canvas>
+            </div>
+            <div class="cam-status" id="reg-cam-status">Waiting for camera…</div>
+            <button class="btn-capture" id="reg-capture-btn" disabled onclick="captureRegFace()">✅ Capture Face</button>
+            <div class="face-done-row" id="reg-face-done">
+              ✅&nbsp; Face captured and ready — you may now register.
+            </div>
+          </div>
+        </div>
+
+        <div class="err-msg" id="reg-error">Please fill all fields correctly.</div>
+        <button class="btn-primary" onclick="doRegister()">Register & Proceed to Vote →</button>
+        <div class="info-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Your registration is stored in secure local MongoDB. Ballot choice is kept confidential.
+        </div>
+      </div>
+ 
+      <!-- Admin form removed: admin logs in via normal login form using voterId 'admin' -->
+    </div>
+  </div>
+ 
+  <footer class="app-footer">
+    <div>© 2026 SecureVoteChain · Election Commission of India Initiative</div>
+    <div class="footer-blocks">
+      <div class="footer-block"><span>Chain ID:</span><span>0x12A3F</span></div>
+      <div class="footer-block"><span>Protocol:</span><span>SHA-256</span></div>
+      <div class="footer-block"><span>Nodes:</span><span>12 Active</span></div>
+    </div>
+  </footer>
+</div>
+ 
+<!-- ═══════════════════════ ADMIN DASHBOARD PAGE ═══════════════════════ -->
+<div class="page" id="admin-page">
+  <header class="app-header">
+    <div class="logo-wrap">
+      <div class="logo-icon" style="background:linear-gradient(135deg,#C45200,#FF6B00);">SV</div>
+      <div>
+        <div class="logo-text">Secure<span>Vote</span>Chain</div>
+        <div class="logo-sub" style="color:#EF9A9A;">Admin Console — Kritika</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:1rem;">
+      <div class="header-badge" style="background:rgba(229,57,53,0.15);border-color:rgba(229,57,53,0.3);color:#EF9A9A;"><span class="dot" style="background:#ef5350;"></span>Admin Mode</div>
+      <button onclick="adminLogout()" style="background:rgba(229,57,53,0.15);border:1px solid rgba(229,57,53,0.3);color:#EF9A9A;padding:0.4rem 1rem;border-radius:6px;cursor:pointer;font-size:0.8rem;">Logout</button>
+    </div>
+  </header>
+ 
+  <div style="padding:2rem;max-width:1100px;margin:0 auto;width:100%;">
+    <!-- Stats Row -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:2rem;">
+      <div style="background:rgba(22,37,64,0.9);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:1.2rem;">
+        <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;margin-bottom:0.5rem;">Total Voters</div>
+        <div id="adm-stat-voters" style="font-size:2rem;font-weight:700;font-family:'Rajdhani',sans-serif;">0</div>
+      </div>
+      <div style="background:rgba(22,37,64,0.9);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:1.2rem;">
+        <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;margin-bottom:0.5rem;">Votes Cast</div>
+        <div id="adm-stat-votes" style="font-size:2rem;font-weight:700;font-family:'Rajdhani',sans-serif;color:#FF6B00;">0</div>
+      </div>
+      <div style="background:rgba(22,37,64,0.9);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:1.2rem;">
+        <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;margin-bottom:0.5rem;">Pending</div>
+        <div id="adm-stat-pending" style="font-size:2rem;font-weight:700;font-family:'Rajdhani',sans-serif;color:#D4AF37;">0</div>
+      </div>
+      <div style="background:rgba(22,37,64,0.9);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:1.2rem;">
+        <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;margin-bottom:0.5rem;">Turnout</div>
+        <div id="adm-stat-turnout" style="font-size:2rem;font-weight:700;font-family:'Rajdhani',sans-serif;color:#138808;">0%</div>
+      </div>
+    </div>
+ 
+    <!-- Search -->
+    <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;flex-wrap:wrap;">
+      <h2 style="font-family:'Rajdhani',sans-serif;font-size:1.3rem;font-weight:700;flex:1;">👥 Registered Voters</h2>
+      <input id="adm-search" type="text" placeholder="Search by name or address…" oninput="renderAdminTable()" style="padding:0.6rem 1rem;background:rgba(10,22,40,0.8);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:0.85rem;outline:none;min-width:220px;">
+    </div>
+ 
+    <!-- Table -->
+    <div style="background:rgba(22,37,64,0.9);border:1px solid rgba(255,255,255,0.07);border-radius:12px;overflow:hidden;">
+      <table style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr style="background:rgba(10,22,40,0.6);">
+            <th style="padding:0.8rem 1rem;text-align:left;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;font-weight:500;">#</th>
+            <th style="padding:0.8rem 1rem;text-align:left;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;font-weight:500;">Full Name</th>
+            <th style="padding:0.8rem 1rem;text-align:left;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;font-weight:500;">Ward</th>
+            <th style="padding:0.8rem 1rem;text-align:left;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;font-weight:500;">Address</th>
+            <th style="padding:0.8rem 1rem;text-align:left;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#8A9BB0;font-weight:500;">Status</th>
+          </tr>
+        </thead>
+        <tbody id="adm-voters-tbody">
+          <tr><td colspan="5" style="text-align:center;padding:2rem;color:#8A9BB0;">No voters registered yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+ 
+    <!-- Live Results -->
+    <h2 style="font-family:'Rajdhani',sans-serif;font-size:1.3rem;font-weight:700;margin:2rem 0 1rem;">📊 Live Vote Tally</h2>
+    <div id="adm-results" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.8rem;"></div>
+  </div>
+</div>
+ 
+<!-- ═══════════════════════ VOTING PAGE ═══════════════════════ -->
+<div class="page" id="vote-page">
+  <header class="app-header">
+    <div class="logo-wrap">
+      <div class="logo-icon">SV</div>
+      <div>
+        <div class="logo-text">Secure<span>Vote</span>Chain</div>
+        <div class="logo-sub">Blockchain E-Voting System</div>
+      </div>
+    </div>
+    <div id="voter-chip-header" class="voter-chip">
+      <div class="avatar" id="voter-avatar">V</div>
+      <span id="voter-name-display">Voter</span>
+    </div>
+  </header>
+ 
+  <div class="block-ticker">
+    <div class="ticker-inner">
+      <span class="ticker-item"><span class="t-hash">BLOCK #8472</span><span>▸ 0x4f8a…c31e</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8471</span><span>▸ 0x7b2d…a90c</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8470</span><span>▸ 0x1e5c…3f7a</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8469</span><span>▸ 0x9a3f…d421</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8468</span><span>▸ 0x2c8b…e156</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8472</span><span>▸ 0x4f8a…c31e</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8471</span><span>▸ 0x7b2d…a90c</span><span class="t-status">CONFIRMED</span></span>
+      <span class="ticker-item"><span class="t-hash">BLOCK #8470</span><span>▸ 0x1e5c…3f7a</span><span class="t-status">CONFIRMED</span></span>
+    </div>
+  </div>
+ 
+  <div class="main">
+    <div class="vote-wrap">
+      <div class="vote-header">
+        <div>
+          <h2>🗳 Cast Your Vote</h2>
+          <p style="color:var(--text-muted);font-size:0.85rem;margin-top:0.2rem;">Gram Panchayat General Election — Select one candidate</p>
+        </div>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+          <div class="voter-chip" id="ward-display" style="color:#A0C4FF;border-color:rgba(160,196,255,0.2);background:rgba(160,196,255,0.08);">
+            📍 Ward <span id="ward-num">—</span>
+          </div>
+        </div>
+      </div>
+ 
+      <div class="election-info">
+        <div class="election-info-item">
+          <span class="lbl">Election Type</span>
+          <span class="val">Gram Panchayat</span>
+        </div>
+        <div class="election-info-item">
+          <span class="lbl">Election Date</span>
+          <span class="val">08-05-2026</span>
+        </div>
+        <div class="election-info-item">
+          <span class="lbl">State</span>
+          <span class="val">Punjab</span>
+        </div>
+        <div class="election-info-item">
+          <span class="lbl">Status</span>
+          <span class="val green">● Polls Open</span>
+        </div>
+        <div class="election-info-item">
+          <span class="lbl">Block Height</span>
+          <span class="val saffron" id="block-height">#8473</span>
+        </div>
+      </div>
+ 
+      <!-- Already Voted Block (hidden by default) -->
+      <div id="already-voted-block" style="display:none;">
+        <div class="voted-block">
+          <div class="voted-icon">🔒</div>
+          <h3>You have already voted!</h3>
+          <p>Your vote has been recorded on the blockchain and cannot be changed.<br>Thank you for participating in democracy.</p>
+          <button class="btn-primary" style="max-width:250px;margin:1.5rem auto 0;" onclick="showPage('receipt-page')">View My Receipt →</button>
+        </div>
+      </div>
+ 
+      <div id="candidates-section">
+        <div class="candidates-grid">
+ 
+          <div class="candidate-card" data-id="1" data-name="Ramesh Kumar Verma" data-party="Indian National Congress" data-symbol="✋" onclick="selectCandidate(this)">
+            <div class="selected-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="party-symbol" style="background:rgba(0,127,200,0.15);color:#007FC8;">✋</div>
+            <div class="candidate-name">Ramesh Kumar Verma</div>
+            <div class="party-name">Indian National Congress</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
+              <span class="ward-badge">Candidate #1</span>
+            </div>
+          </div>
+ 
+          <div class="candidate-card" data-id="2" data-name="Sunita Devi Sharma" data-party="Bharatiya Janata Party" data-symbol="🌸" onclick="selectCandidate(this)">
+            <div class="selected-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="party-symbol" style="background:rgba(255,107,0,0.15);color:var(--saffron);">🌸</div>
+            <div class="candidate-name">Sunita Devi Sharma</div>
+            <div class="party-name">Bharatiya Janata Party</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
+              <span class="ward-badge">Candidate #2</span>
+            </div>
+          </div>
+ 
+          <div class="candidate-card" data-id="3" data-name="Gurpreet Singh Sandhu" data-party="Aam Aadmi Party" data-symbol="🧹" onclick="selectCandidate(this)">
+            <div class="selected-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="party-symbol" style="background:rgba(0,170,90,0.15);color:#00AA5A;">🧹</div>
+            <div class="candidate-name">Gurpreet Singh Sandhu</div>
+            <div class="party-name">Aam Aadmi Party</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
+              <span class="ward-badge">Candidate #3</span>
+            </div>
+          </div>
+ 
+          <div class="candidate-card" data-id="4" data-name="Harpreet Kaur Gill" data-party="Shiromani Akali Dal" data-symbol="⚖️" onclick="selectCandidate(this)">
+            <div class="selected-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="party-symbol" style="background:rgba(160,196,255,0.12);color:#A0C4FF;">⚖️</div>
+            <div class="candidate-name">Harpreet Kaur Gill</div>
+            <div class="party-name">Shiromani Akali Dal</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
+              <span class="ward-badge">Candidate #4</span>
+            </div>
+          </div>
+ 
+          <div class="candidate-card" data-id="5" data-name="Mohan Lal Yadav" data-party="Independent" data-symbol="🌾" onclick="selectCandidate(this)">
+            <div class="selected-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="party-symbol" style="background:rgba(212,175,55,0.15);color:var(--gold);">🌾</div>
+            <div class="candidate-name">Mohan Lal Yadav</div>
+            <div class="party-name">Independent Candidate</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
+              <span class="ward-badge">Candidate #5</span>
+            </div>
+          </div>
+ 
+          <div class="candidate-card" data-id="6" data-name="Anita Kumari Dhaliwal" data-party="BSP" data-symbol="🐘" onclick="selectCandidate(this)">
+            <div class="selected-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="party-symbol" style="background:rgba(104,58,183,0.15);color:#9C6FE4;">🐘</div>
+            <div class="candidate-name">Anita Kumari Dhaliwal</div>
+            <div class="party-name">Bahujan Samaj Party</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
+              <span class="ward-badge">Candidate #6</span>
+            </div>
+          </div>
+ 
+        </div>
+ 
+        <div class="vote-confirm-bar">
+          <div class="selected-info" id="selection-info">
+            <strong>No candidate selected</strong> — Click on a candidate to select
+          </div>
+          <button class="btn-vote" id="vote-btn" disabled onclick="openConfirmModal()">
+            🗳 Cast Vote
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+ 
+  <footer class="app-footer">
+    <div>Your connection is encrypted · SSL/TLS Active</div>
+    <div class="footer-blocks">
+      <div class="footer-block"><span>Time:</span><span id="current-time">—</span></div>
+      <div class="footer-block"><span>Session:</span><span style="color:var(--saffron);" id="session-id">—</span></div>
+    </div>
+  </footer>
+</div>
+ 
+<!-- ═══════════════════════ RECEIPT PAGE ═══════════════════════ -->
+<div class="page" id="receipt-page">
+  <header class="app-header">
+    <div class="logo-wrap">
+      <div class="logo-icon">SV</div>
+      <div>
+        <div class="logo-text">Secure<span>Vote</span>Chain</div>
+        <div class="logo-sub">Blockchain E-Voting System</div>
+      </div>
+    </div>
+    <div class="header-badge"><span class="dot"></span>Vote Recorded</div>
+  </header>
+ 
+  <div class="main">
+    <div class="receipt-wrap">
+      <div class="receipt-success">
+        <div class="success-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h2>Vote Successfully Cast!</h2>
+        <p>Your vote has been immutably recorded on the blockchain.<br>Below is your official digital receipt.</p>
+      </div>
+ 
+      <div class="receipt-card">
+        <div class="receipt-header">
+          <div>
+            <div class="rh-title">🗳 Official Vote Receipt</div>
+            <div class="rh-num">Gram Panchayat General Election 2025</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--text-muted);">Receipt No.</div>
+            <div style="font-family:'IBM Plex Mono',monospace;font-size:0.9rem;color:var(--saffron);" id="receipt-num">—</div>
+          </div>
+        </div>
+ 
+        <div class="receipt-body">
+          <div class="blockchain-confirm">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Vote recorded on blockchain · Block confirmed · Immutable record created
+          </div>
+ 
+          <div class="receipt-row">
+            <span class="rl">Voter Name</span>
+            <span class="rv" id="r-name">—</span>
+          </div>
+          <div class="receipt-row">
+            <span class="rl">Voter ID</span>
+            <span class="rv mono" id="r-vid">—</span>
+          </div>
+          <div class="receipt-row">
+            <span class="rl">Ward No.</span>
+            <span class="rv" id="r-ward">—</span>
+          </div>
+          <div class="receipt-row">
+            <span class="rl">Ballot Choice</span>
+            <span class="rv" id="r-candidate" style="color:var(--saffron);">—</span>
+          </div>
+          <div class="receipt-row">
+            <span class="rl">Privacy Status</span>
+            <span class="rv" id="r-party">—</span>
+          </div>
+          <div class="receipt-row">
+            <span class="rl">Timestamp</span>
+            <span class="rv mono" id="r-time">—</span>
+          </div>
+          <div class="receipt-row">
+            <span class="rl">Block Number</span>
+            <span class="rv mono" id="r-block">—</span>
+          </div>
+ 
+          <div class="hash-block">
+            <div class="hash-label">🔐 Blockchain Transaction Hash (SHA-256)</div>
+            <div class="hash-value" id="r-hash">Computing…</div>
+          </div>
+          <div class="hash-block" style="margin-top:0.75rem;">
+            <div class="hash-label">📦 Previous Block Hash</div>
+            <div class="hash-value" id="r-prev-hash">Computing…</div>
+          </div>
+ 
+          <div class="receipt-actions">
+            <button class="btn-print" onclick="printReceipt()">🖨 Print Receipt</button>
+            <button class="btn-print" onclick="downloadReceipt()">⬇ Download Receipt</button>
+            <button class="btn-logout" onclick="logout()">↩ Logout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+ 
+  <footer class="app-footer">
+    <div>This receipt is your proof of participation. Keep it safe.</div>
+    <div class="footer-blocks">
+      <div class="footer-block"><span>ECI Reference:</span><span>ECI/GP/2025/PB</span></div>
+    </div>
+  </footer>
+</div>
+ 
+<!-- ═══════════════════════ CONFIRM MODAL ═══════════════════════ -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal-box">
+    <div class="modal-title">Confirm Your Vote</div>
+    <div class="modal-sub">Please review carefully. This action cannot be undone.</div>
+    <div class="confirm-candidate">
+      <div class="confirm-symbol" id="modal-symbol">—</div>
+      <div>
+        <div class="confirm-name" id="modal-name">—</div>
+        <div class="confirm-party" id="modal-party">—</div>
+      </div>
+    </div>
+    <div class="warning-box">
+      ⚠️ Once submitted, your vote will be encrypted and recorded permanently on the blockchain. You will not be able to vote again or change your selection.
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">← Go Back</button>
+      <button class="btn-confirm" onclick="submitVote()">✅ Confirm & Submit Vote</button>
+    </div>
+  </div>
+</div>
+ 
+<!-- ═══════════════════════ FACE VERIFICATION MODAL ═══════════════════════ -->
+<div class="face-modal-overlay" id="face-verify-modal">
+  <div class="face-modal-box">
+    <div class="face-modal-title">🔐 Face Verification Required</div>
+    <div class="face-modal-sub" id="face-modal-sub">Look directly at the camera, then click Verify Face.</div>
+    <div class="verify-cam-wrap">
+      <video id="verify-cam-video" autoplay muted playsinline style="min-height:200px;"></video>
+      <canvas id="verify-cam-canvas"></canvas>
+      <div class="scan-line" id="scan-line"></div>
+    </div>
+    <div class="verify-status" id="verify-status">Starting camera…</div>
+    <div class="face-modal-actions">
+      <button class="btn-face-cancel" onclick="closeFaceVerify()">← Cancel</button>
+      <button class="btn-verify" id="verify-btn" onclick="verifyFace()" disabled>🔍 Verify Face</button>
+    </div>
+  </div>
+</div>
+ 
+<script>
+/* ── STATE ── */
+let currentUser = null;
+let selectedCard = null;
+let timeIntervalId = null;
+
+// Admin dashboard data (loaded from Mongo via backend).
+let adminVoters = [];
+let adminVotes = [];
+
+// ── Set max DOB date to exactly 18 years ago ──
+(function setDobMax() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 18);
+  const max = d.toISOString().split('T')[0]; // YYYY-MM-DD
+  const el = document.getElementById('reg-dob');
+  if (el) el.max = max;
+})();
+ 
+async function apiFetchJSON(url, options) {
+  const res = await fetch(url, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data?.message || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+ 
+/* ── HASH GENERATOR (SHA-256 simulation) ── */
+async function sha256(message) {
+  if (window.crypto && window.crypto.subtle) {
+    const msgBuf = new TextEncoder().encode(message);
+    const hashBuf = await crypto.subtle.digest('SHA-256', msgBuf);
+    const hashArr = Array.from(new Uint8Array(hashBuf));
+    return hashArr.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  // Fallback pseudo-hash
+  let hash = 0;
+  for (let i = 0; i < message.length; i++) {
+    hash = ((hash << 5) - hash + message.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash).toString(16).padStart(64,'0');
+}
+ 
+/* ── PAGE NAV ── */
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+ 
+/* ── TABS ── */
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('login-form').style.display = 'none';
+  document.getElementById('register-form').style.display = 'none';
+  if (tab === 'login') {
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    document.getElementById('login-form').style.display = 'block';
+  } else if (tab === 'register') {
+    document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    document.getElementById('register-form').style.display = 'block';
+  }
+}
+ 
+/* ── SHOW ERROR ── */
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg || el.textContent;
+  el.style.display = 'block';
+}
+function hideError(id) {
+  document.getElementById(id).style.display = 'none';
+}
+ 
+/* ── LOGIN ── */
+async function doLogin() {
+  hideError('login-error');
+  const vid = document.getElementById('login-vid').value.trim().toUpperCase();
+  const pwd = document.getElementById('login-pwd').value;
+  if (!vid || !pwd) { showError('login-error', '⚠ Please enter Voter ID and Password.'); return; }
+ 
+  try {
+    const data = await apiFetchJSON('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voterId: vid, password: pwd })
+    });
+
+    if (!data?.success) {
+      showError('login-error', data?.message || '⚠ Login failed.');
+      return;
+    }
+
+    // Admin login — no face check needed
+    if (data.isAdmin) {
+      // Store admin token for protected API calls
+      window._adminToken = data.token;
+      showPage('admin-page');
+      try { await renderAdminDashboard(); } catch(err) { console.error('Admin dashboard error:', err); }
+      return;
+    }
+
+    currentUser = {
+      vid: vid,
+      vidDisplay: data.voter.voterId,
+      name: data.voter.name,
+      ward: data.voter.wardNo,
+      address: data.voter.address
+    };
+
+    // Open face verification modal before granting access
+    await openFaceVerify();
+
+  } catch (e) {
+    showError('login-error', e?.message || '⚠ Server error. Please try again.');
+  }
+}
+ 
+/* ── REGISTER ── */
+async function doRegister() {
+  hideError('reg-error');
+  const name = document.getElementById('reg-name').value.trim();
+  const vid  = document.getElementById('reg-vid').value.trim().toUpperCase();
+  const ward = document.getElementById('reg-ward').value;
+  const addr = document.getElementById('reg-addr').value.trim();
+  const dob  = document.getElementById('reg-dob').value;   // YYYY-MM-DD
+  const pwd  = document.getElementById('reg-pwd').value;
+  const cpwd = document.getElementById('reg-cpwd').value;
+ 
+  if (!name || !vid || !ward || !addr || !dob || !pwd || !cpwd) { showError('reg-error', '⚠ All fields are required, including Date of Birth.'); return; }
+  if (vid.length < 6) { showError('reg-error', '⚠ Voter ID must be at least 6 characters.'); return; }
+  if (pwd.length < 6) { showError('reg-error', '⚠ Password must be at least 6 characters.'); return; }
+  if (pwd !== cpwd) { showError('reg-error', '⚠ Passwords do not match.'); return; }
+
+  // ── Age check: must be at least 18 years old ──
+  const today  = new Date();
+  const birthDate = new Date(dob);
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) age--;
+  if (age < 18) { showError('reg-error', `⚠ You must be at least 18 years old to register. Your age: ${age}.`); return; }
+
+  if (!capturedFaceDescriptor) { showError('reg-error', '⚠ Please capture your face using the camera above.'); return; }
+ 
+  try {
+    const data = await apiFetchJSON('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, voterId: vid, wardNo: ward, address: addr, dob, password: pwd })
+    });
+
+    if (!data?.success) {
+      showError('reg-error', data?.message || '⚠ Registration failed.');
+      return;
+    }
+
+    // Save face descriptor to server
+    await apiFetchJSON('/api/register-face', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voterId: vid, faceDescriptor: capturedFaceDescriptor })
+    });
+
+    currentUser = {
+      vid: vid,
+      vidDisplay: data.voter.voterId,
+      name: data.voter.name,
+      ward: data.voter.wardNo,
+      address: data.voter.address
+    };
+  } catch (e) {
+    showError('reg-error', e?.message || '⚠ Server error. Please try again.');
+    return;
+  }
+  goToVotePage();
+}
+ 
+/* ── GO TO VOTE PAGE ── */
+async function goToVotePage() {
+  // Update UI
+  document.getElementById('voter-name-display').textContent = currentUser.name;
+  document.getElementById('voter-avatar').textContent = currentUser.name.charAt(0).toUpperCase();
+  document.getElementById('ward-num').textContent = currentUser.ward;
+ 
+  // Update session info
+  document.getElementById('session-id').textContent = 'SES-' + Math.random().toString(36).substr(2,8).toUpperCase();
+  updateTime();
+  if (timeIntervalId) clearInterval(timeIntervalId);
+  timeIntervalId = setInterval(updateTime, 1000);
+
+  selectedCard = null;
+  document.getElementById('vote-btn').disabled = true;
+  document.getElementById('confirm-modal').classList.remove('show');
+  document.querySelectorAll('.candidate-card').forEach(c => c.classList.remove('selected'));
+
+  // Update chain height once (Mongo-backed).
+  await updateChainStatus();
+
+  // Check if this voter already voted — if so, go straight to receipt page
+  try {
+    const res = await fetch(`/api/receipt/${encodeURIComponent(currentUser.vid)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data?.receipt) {
+        // Already voted — populate receipt and jump to receipt page directly
+        populateReceipt(data.receipt);
+        showPage('receipt-page');
+        return;
+      }
+    }
+  } catch (e) {
+    // Non-fatal — just show the voting page normally
+  }
+
+  // First time voting — show candidate list
+  document.getElementById('candidates-section').style.display = 'block';
+  document.getElementById('already-voted-block').style.display = 'none';
+  showPage('vote-page');
+}
+ 
+/* ── TIME ── */
+function updateTime() {
+  const now = new Date();
+  const el = document.getElementById('current-time');
+  if (el) el.textContent = now.toLocaleTimeString('en-IN', { hour12: false });
+}
+ 
+async function updateChainStatus() {
+  try {
+    const data = await apiFetchJSON('/api/chain/status');
+    const bh = document.getElementById('block-height');
+    if (bh) bh.textContent = '#' + (data?.blockHeight || 8472);
+  } catch (e) {
+    // Non-fatal: keep previous UI value.
+  }
+}
+
+/* ── SELECT CANDIDATE ── */
+function selectCandidate(card) {
+  if (selectedCard) selectedCard.classList.remove('selected');
+  selectedCard = card;
+  card.classList.add('selected');
+ 
+  const name = card.dataset.name;
+  const party = card.dataset.party;
+  document.getElementById('selection-info').innerHTML =
+    `Selected: <strong>${name}</strong> — ${party}`;
+  document.getElementById('vote-btn').disabled = false;
+}
+ 
+/* ── CONFIRM MODAL ── */
+function openConfirmModal() {
+  if (!selectedCard) return;
+  document.getElementById('modal-symbol').textContent = selectedCard.dataset.symbol;
+  document.getElementById('modal-name').textContent = selectedCard.dataset.name;
+  document.getElementById('modal-party').textContent = selectedCard.dataset.party;
+  document.getElementById('confirm-modal').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('confirm-modal').classList.remove('show');
+}
+ 
+/* ── SUBMIT VOTE ── */
+async function submitVote() {
+  closeModal();
+  if (!selectedCard || !currentUser) return;
+
+  const candidateId = parseInt(selectedCard.dataset.id);
+  if (!candidateId) { alert('Please select a candidate first.'); return; }
+
+  try {
+    const data = await apiFetchJSON('/api/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voterId: currentUser.vid, candidateId })
+    });
+
+    // Success — go straight to receipt page
+    populateReceipt(data.receipt);
+    showPage('receipt-page');
+    await updateChainStatus();
+
+  } catch (e) {
+    // 403 = already voted — fetch the full receipt and show it
+    if (e?.status === 403) {
+      try {
+        const receiptData = await apiFetchJSON(`/api/receipt/${encodeURIComponent(currentUser.vid)}`);
+        if (receiptData?.success && receiptData?.receipt) {
+          populateReceipt(receiptData.receipt);
+          showPage('receipt-page');
+          await updateChainStatus();
+          return;
+        }
+      } catch (receiptErr) {
+        // fall through to generic error
+      }
+    }
+    alert(e?.message || 'Server error while recording vote.');
+  }
+}
+ 
+/* ── POPULATE RECEIPT ── */
+function populateReceipt(rec) {
+  // Backend receipt shape:
+  // { receiptNumber, voterName, voterId, ward, candidateName, partyName, timestamp, blockNumber, txHash, prevHash }
+  // (Older frontend shape used receiptNum/candidate/party/symbol.)
+
+  const receiptNum = rec.receiptNum || rec.receiptNumber || '—';
+  const privacyLabel = rec.ballotPrivacy || 'CONFIDENTIAL';
+
+  const chunks = (hex) => {
+    if (!hex) return [];
+    return (hex.match(/.{1,8}/g) || []);
+  };
+
+  document.getElementById('r-name').textContent = rec.voterName || '—';
+  document.getElementById('r-vid').textContent = rec.voterId || '—';
+  document.getElementById('r-ward').textContent = 'Ward ' + (rec.ward || '—');
+  document.getElementById('r-candidate').textContent = 'CONFIDENTIAL (not stored)';
+  document.getElementById('r-party').textContent = privacyLabel;
+  document.getElementById('r-time').textContent = rec.timestamp ? new Date(rec.timestamp).toLocaleString('en-IN') : '—';
+  document.getElementById('r-block').textContent = '#' + (rec.blockNumber ?? '—');
+  document.getElementById('r-hash').textContent = rec.txHash ? '0x' + chunks(rec.txHash).join(' ') : '—';
+  document.getElementById('r-prev-hash').textContent = rec.prevHash ? '0x' + chunks(rec.prevHash).join(' ') : '—';
+  document.getElementById('receipt-num').textContent = receiptNum;
+}
+ 
+/* ── PRINT ── */
+function printReceipt() {
+  window.print();
+}
+
+/* ── DOWNLOAD RECEIPT ── */
+function downloadReceipt() {
+  const rows = [
+    'SecureVoteChain - Official Receipt',
+    '=================================',
+    `Receipt No: ${document.getElementById('receipt-num').textContent}`,
+    `Voter Name: ${document.getElementById('r-name').textContent}`,
+    `Voter ID: ${document.getElementById('r-vid').textContent}`,
+    `Ward: ${document.getElementById('r-ward').textContent}`,
+    `Ballot Choice: ${document.getElementById('r-candidate').textContent}`,
+    `Privacy Status: ${document.getElementById('r-party').textContent}`,
+    `Timestamp: ${document.getElementById('r-time').textContent}`,
+    `Block Number: ${document.getElementById('r-block').textContent}`,
+    `Tx Hash: ${document.getElementById('r-hash').textContent}`,
+    `Prev Hash: ${document.getElementById('r-prev-hash').textContent}`
+  ];
+
+  const blob = new Blob([rows.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeReceipt = (document.getElementById('receipt-num').textContent || 'receipt').replace(/[^A-Z0-9_-]/gi, '_');
+  a.href = url;
+  a.download = `${safeReceipt}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+ 
+/* ── LOGOUT ── */
+function logout() {
+  // ── Core state ──
+  currentUser = null;
+  selectedCard = null;
+
+  // ── Stop any open webcam streams ──
+  stopVerifyCamera();
+  if (regStream) { regStream.getTracks().forEach(t => t.stop()); regStream = null; }
+  clearInterval(regDetectInterval);
+
+  // ── Login form ──
+  document.getElementById('login-vid').value = '';
+  document.getElementById('login-pwd').value = '';
+  hideError('login-error');
+
+  // ── Register form ──
+  ['reg-name','reg-vid','reg-ward','reg-addr','reg-dob','reg-pwd','reg-cpwd'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  hideError('reg-error');
+
+  // ── Face capture UI reset ──
+  capturedFaceDescriptor = null;
+  const badge = document.getElementById('face-capture-badge');
+  if (badge) { badge.textContent = 'PENDING'; badge.className = 'face-badge pending'; }
+  const prompt = document.getElementById('reg-cam-prompt');
+  if (prompt) prompt.style.display = 'block';
+  const wrap = document.getElementById('reg-cam-wrap');
+  if (wrap) wrap.style.display = 'none';
+  const captureBtn = document.getElementById('reg-capture-btn');
+  if (captureBtn) { captureBtn.disabled = true; captureBtn.dataset.descriptor = ''; captureBtn.style.display = 'block'; }
+  const doneRow = document.getElementById('reg-face-done');
+  if (doneRow) doneRow.style.display = 'none';
+  setRegStatus('Waiting for camera\u2026', '');
+
+  // ── Voting page reset ──
+  document.getElementById('selection-info').innerHTML = '<strong>No candidate selected</strong> \u2014 Click on a candidate to select';
+  document.getElementById('vote-btn').disabled = true;
+  document.querySelectorAll('.candidate-card').forEach(c => c.classList.remove('selected'));
+
+  showPage('auth-page');
+  switchTab('login');
+}
+/* ════════════════════
+   ADMIN PANEL
+════════════════════ */
+const ADMIN_CREDENTIALS = { username: 'kritika', password: 'admin123' };
+ 
+async function doAdminLogin() {
+  // Admin login is handled through the main login form (voterId = 'admin').
+  // This stub exists only for backward compatibility.
+  console.warn('doAdminLogin() called — use the main Login form with voterId "admin" instead.');
+}
+ 
+function adminLogout() {
+  window._adminToken = null;
+  showPage('auth-page');
+  switchTab('login');
+}
+ 
+async function renderAdminDashboard() {
+  const token = window._adminToken || 'secureadmintoken';
+  const headers = { 'Authorization': `Bearer ${token}` };
+  const [votersData, votesData] = await Promise.all([
+    apiFetchJSON('/api/admin/voters', { headers }),
+    apiFetchJSON('/api/admin/votes',  { headers })
+  ]);
+
+  adminVoters = votersData?.voters || [];
+  adminVotes = votesData?.votes || [];
+
+  const vc = adminVoters.length;
+  const vv = adminVotes.length;
+  const pending = adminVoters.filter(v => !v.hasVoted).length;
+
+  document.getElementById('adm-stat-voters').textContent  = vc;
+  document.getElementById('adm-stat-votes').textContent   = vv;
+  document.getElementById('adm-stat-pending').textContent = pending;
+  document.getElementById('adm-stat-turnout').textContent = vc ? Math.round(vv/vc*100)+'%' : '0%';
+
+  renderAdminTable();
+  renderAdminResults();
+}
+ 
+function renderAdminTable() {
+  const q = (document.getElementById('adm-search').value || '').toLowerCase();
+  const tbody = document.getElementById('adm-voters-tbody');
+  const entries = adminVoters.filter(v =>
+    !q ||
+    (v.name || '').toLowerCase().includes(q) ||
+    (v.address || '').toLowerCase().includes(q)
+  );
+  if (!entries.length) {
+  tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:2rem;color:#8A9BB0;">No voters found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = entries.map((v, i) => {
+    const voted = !!v.hasVoted;
+    return `<tr style="border-top:1px solid rgba(255,255,255,0.05);">
+      <td style="padding:0.75rem 1rem;color:#8A9BB0;font-size:0.8rem;">${i+1}</td>
+      <td style="padding:0.75rem 1rem;font-weight:500;">${v.name}</td>
+      <td style="padding:0.75rem 1rem;color:#8A9BB0;">Ward ${v.ward||'—'}</td>
+      <td style="padding:0.75rem 1rem;color:#8A9BB0;font-size:0.78rem;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${v.address}">${v.address||'—'}</td>
+      <td style="padding:0.75rem 1rem;">
+        <span style="padding:0.2rem 0.7rem;border-radius:20px;font-size:0.7rem;font-weight:600;
+          ${voted ? 'background:rgba(19,136,8,0.15);color:#66BB6A;border:1px solid rgba(19,136,8,0.3);'
+                  : 'background:rgba(212,175,55,0.15);color:#FFD54F;border:1px solid rgba(212,175,55,0.3);'}">
+          ${voted ? '✅ Voted' : '⏳ Pending'}
+        </span>
+      </td>
+    </tr>`;
+  }).join('');
+}
+ 
+function renderAdminResults() {
+  const total = adminVotes.length;
+  const latest = adminVotes[0];
+  const el = document.getElementById('adm-results');
+  if (!total) {
+    el.innerHTML = '<div style="color:#8A9BB0;padding:1rem;">No votes cast yet.</div>';
+    return;
+  }
+  el.innerHTML = `
+    <div style="background:rgba(22,37,64,0.9);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:1rem;">
+      <div style="font-weight:600;margin-bottom:0.6rem;">🔒 Anonymous Ballot Mode Enabled</div>
+      <div style="font-size:0.85rem;color:#8A9BB0;line-height:1.6;">
+        Candidate choice is intentionally not stored in the database.<br>
+        Only proof hashes and receipt numbers are stored for audit integrity.
+      </div>
+      <div style="margin-top:0.75rem;font-size:0.82rem;color:#D4AF37;">
+        Total anonymous ballots: <strong>${total}</strong>
+      </div>
+      <div style="margin-top:0.35rem;font-size:0.78rem;color:#8A9BB0;">
+        Latest block: #${latest?.blockNumber || '—'}
+      </div>
+    </div>
+  `;
+}
+ 
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   FACE RECOGNITION — powered by face-api.js (TensorFlow.js)
+   All processing happens in the browser. No photos are stored.
+   Only a 128-number face embedding is sent to the server.
+═══════════════════════════════════════════════════════════ */
+
+// ── State ──
+let faceModelsLoaded  = false;
+let capturedFaceDescriptor = null;  // set after registration capture
+let regStream   = null;             // webcam stream for registration
+let verifyStream = null;            // webcam stream for verification
+let regDetectInterval = null;       // polling interval for live detection
+
+const MODEL_URL = '/model';  // served locally from public/model — no CDN needed
+
+// ── Wait for faceapi global to be available (ESM module fires 'faceapi-ready') ──
+function waitForFaceApi() {
+  return new Promise(resolve => {
+    if (window.faceapi) { resolve(); return; }
+    window.addEventListener('faceapi-ready', resolve, { once: true });
+  });
+}
+
+// ── Load face recognition models (runs in-browser, no server needed) ──
+async function loadFaceModels() {
+  if (faceModelsLoaded) return true;
+  try {
+    await waitForFaceApi();
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
+    faceModelsLoaded = true;
+    return true;
+  } catch (e) {
+    console.error('Face model load error:', e);
+    return false;
+  }
+}
+
+/* ═══════════ REGISTRATION — face capture ═══════════ */
+
+async function startRegCamera() {
+  const status = document.getElementById('reg-cam-status');
+  try {
+    setRegStatus('⏳ Loading face models…', '');
+    const ok = await loadFaceModels();
+    if (!ok) { setRegStatus('❌ Could not load face models.', 'err'); return; }
+
+    regStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } });
+    const video = document.getElementById('reg-cam-video');
+    video.srcObject = regStream;
+    await video.play();
+
+    document.getElementById('reg-cam-prompt').style.display  = 'none';
+    document.getElementById('reg-cam-wrap').style.display    = 'block';
+    document.getElementById('reg-capture-btn').style.display = 'block';
+    setRegStatus('📸 Position your face in the frame…', '');
+
+    startRegDetection();
+  } catch (e) {
+    setRegStatus('❌ Camera access denied. Please allow camera in browser settings.', 'err');
+  }
+}
+
+function setRegStatus(msg, cls) {
+  const el = document.getElementById('reg-cam-status');
+  el.textContent = msg;
+  el.className = 'cam-status' + (cls ? ' ' + cls : '');
+}
+
+async function startRegDetection() {
+  const video  = document.getElementById('reg-cam-video');
+  const canvas = document.getElementById('reg-cam-canvas');
+  const captureBtn = document.getElementById('reg-capture-btn');
+
+  regDetectInterval = setInterval(async () => {
+    try {
+      const det = await faceapi
+        .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      canvas.width  = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (det) {
+        const { x, y, width, height } = det.detection.box;
+        ctx.strokeStyle = '#4CAF50';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, width, height);
+        setRegStatus('✅ Face detected — click Capture Face', 'ok');
+        captureBtn.disabled = false;
+        captureBtn.dataset.descriptor = JSON.stringify(Array.from(det.descriptor));
+      } else {
+        setRegStatus('⚠ No face detected — look at the camera', '');
+        captureBtn.disabled = true;
+        captureBtn.dataset.descriptor = '';
+      }
+    } catch (_) { /* ignore transient errors */ }
+  }, 400);
+}
+
+function captureRegFace() {
+  const raw = document.getElementById('reg-capture-btn').dataset.descriptor;
+  if (!raw) return;
+
+  capturedFaceDescriptor = JSON.parse(raw);
+
+  // Stop camera + detection
+  clearInterval(regDetectInterval);
+  if (regStream) { regStream.getTracks().forEach(t => t.stop()); regStream = null; }
+
+  // Update UI
+  document.getElementById('reg-cam-wrap').style.display    = 'none';
+  document.getElementById('reg-capture-btn').style.display = 'none';
+  document.getElementById('reg-face-done').style.display   = 'flex';
+  setRegStatus('✅ Face captured successfully!', 'ok');
+
+  const badge = document.getElementById('face-capture-badge');
+  badge.textContent = 'CAPTURED';
+  badge.className   = 'face-badge done';
+}
+
+/* ═══════════ LOGIN — face verification modal ═══════════ */
+
+async function openFaceVerify() {
+  document.getElementById('face-verify-modal').classList.add('show');
+  const video  = document.getElementById('verify-cam-video');
+  const status = document.getElementById('verify-status');
+  const btn    = document.getElementById('verify-btn');
+
+  setVerifyStatus('⏳ Loading face models…', '');
+  btn.disabled = true;
+
+  try {
+    const ok = await loadFaceModels();
+    if (!ok) { setVerifyStatus('❌ Could not load face models. Contact support.', 'err'); return; }
+
+    verifyStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } });
+    video.srcObject = verifyStream;
+    await video.play();
+
+    setVerifyStatus('📸 Look at the camera, then click Verify Face.', '');
+    btn.disabled = false;
+    document.getElementById('scan-line').classList.add('active');
+  } catch (e) {
+    setVerifyStatus('❌ Camera access denied. Please allow camera access.', 'err');
+  }
+}
+
+function setVerifyStatus(msg, cls) {
+  const el = document.getElementById('verify-status');
+  el.textContent = msg;
+  el.className = 'verify-status' + (cls ? ' ' + cls : '');
+}
+
+async function verifyFace() {
+  const video = document.getElementById('verify-cam-video');
+  const btn   = document.getElementById('verify-btn');
+
+  setVerifyStatus('🔍 Scanning face…', '');
+  btn.disabled = true;
+  document.getElementById('scan-line').classList.add('active');
+
+  try {
+    const det = await faceapi
+      .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+      .withFaceLandmarks()
+      .withFaceDescriptor();
+
+    if (!det) {
+      setVerifyStatus('⚠ No face detected. Ensure good lighting and try again.', 'err');
+      btn.disabled = false;
+      return;
+    }
+
+    const liveDescriptor = Array.from(det.descriptor);
+    const result = await apiFetchJSON('/api/verify-face', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voterId: currentUser.vid, faceDescriptor: liveDescriptor })
+    });
+
+    if (result.success) {
+      setVerifyStatus('✅ Face verified! Welcome, ' + currentUser.name, 'ok');
+      document.getElementById('scan-line').classList.remove('active');
+      stopVerifyCamera();
+      setTimeout(() => {
+        document.getElementById('face-verify-modal').classList.remove('show');
+        goToVotePage();
+      }, 1400);
+    } else {
+      setVerifyStatus('❌ ' + (result.message || 'Face not recognised. Please try again.'), 'err');
+      btn.disabled = false;
+    }
+  } catch (e) {
+    setVerifyStatus('❌ Verification error: ' + (e?.message || 'Please try again.'), 'err');
+    btn.disabled = false;
+  }
+}
+
+function stopVerifyCamera() {
+  if (verifyStream) { verifyStream.getTracks().forEach(t => t.stop()); verifyStream = null; }
+  document.getElementById('scan-line').classList.remove('active');
+}
+
+function closeFaceVerify() {
+  stopVerifyCamera();
+  document.getElementById('face-verify-modal').classList.remove('show');
+  currentUser = null;  // abort login — user must start over
+}
+</script>
+</body>
+</html>
+ 
